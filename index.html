@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Love Game</title>
+
+<style>
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #020617;
+  font-family: 'Segoe UI', sans-serif;
+  color: white;
+  overflow: hidden;
+}
+
+.center { text-align: center; }
+.hidden { display: none; }
+
+canvas {
+  border: 2px solid #fff;
+  border-radius: 10px;
+  background: #020617;
+}
+
+h1 {
+  font-size: 4rem;
+  text-shadow: 0 0 20px #ff4d6d, 0 0 40px #ff4d6d;
+  animation: zoomIn 1.5s ease forwards;
+}
+
+@keyframes zoomIn {
+  from { transform: scale(0); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* Hearts */
+.heart {
+  position: absolute;
+  font-size: 24px;
+  animation: floatUp 3s linear forwards;
+}
+
+@keyframes floatUp {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-300px) scale(1.8); opacity: 0; }
+}
+
+/* Fireworks */
+.firework {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  background: white;
+  border-radius: 50%;
+  animation: explode 1s ease-out forwards;
+}
+
+@keyframes explode {
+  to {
+    transform: translate(var(--x), var(--y));
+    opacity: 0;
+  }
+}
+
+/* Screen shake */
+.shake {
+  animation: shake 0.4s infinite;
+}
+
+@keyframes shake {
+  0% { transform: translate(2px, 2px); }
+  25% { transform: translate(-2px, -2px); }
+  50% { transform: translate(2px, -2px); }
+  75% { transform: translate(-2px, 2px); }
+  100% { transform: translate(2px, 2px); }
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="center" id="game">
+  <h2>Dodge & Catch 🎯</h2>
+  <canvas id="canvas" width="350" height="350"></canvas>
+  <p>Score: <span id="score">0</span> / 10</p>
+</div>
+
+<div class="center hidden" id="final">
+  <h1>I Love You Ammu ❤️</h1>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+
+let target = { x: 100, y: 100, size: 30, dx: 2, dy: 2 };
+let bombs = [];
+let score = 0;
+
+/* DRAW */
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // target
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(target.x, target.y, target.size, target.size);
+
+  // bombs
+  ctx.fillStyle = '#ef4444';
+  bombs.forEach(b => {
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 10, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+/* UPDATE */
+function update() {
+  // move target
+  target.x += target.dx;
+  target.y += target.dy;
+
+  if (target.x <= 0 || target.x + target.size >= canvas.width) target.dx *= -1;
+  if (target.y <= 0 || target.y + target.size >= canvas.height) target.dy *= -1;
+
+  // move bombs
+  bombs.forEach(b => {
+    b.y += b.speed;
+  });
+
+  // remove off bombs
+  bombs = bombs.filter(b => b.y < canvas.height);
+}
+
+/* SPAWN BOMBS */
+setInterval(() => {
+  bombs.push({
+    x: Math.random() * canvas.width,
+    y: 0,
+    speed: 2 + Math.random() * score * 0.3
+  });
+}, 800);
+
+/* CLICK */
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+
+  // hit target
+  if (
+    x > target.x &&
+    x < target.x + target.size &&
+    y > target.y &&
+    y < target.y + target.size
+  ) {
+    score++;
+    scoreEl.innerText = score;
+
+    // speed increase
+    target.dx += 0.3;
+    target.dy += 0.3;
+
+    if (score === 10) winGame();
+  }
+
+  // hit bomb = reset
+  bombs.forEach(b => {
+    const dist = Math.hypot(x - b.x, y - b.y);
+    if (dist < 10) {
+      score = 0;
+      scoreEl.innerText = score;
+      alert("💣 Oops! Hit a bomb. Start again!");
+    }
+  });
+});
+
+/* GAME LOOP */
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+
+/* WIN EFFECT */
+function winGame() {
+  document.getElementById('game').classList.add('hidden');
+  const final = document.getElementById('final');
+  final.classList.remove('hidden');
+
+  // screen shake
+  document.body.classList.add('shake');
+
+  setTimeout(() => {
+    document.body.classList.remove('shake');
+  }, 2000);
+
+  // hearts
+  setInterval(() => {
+    const heart = document.createElement('div');
+    heart.className = 'heart';
+    heart.innerHTML = '❤️';
+    heart.style.left = Math.random() * window.innerWidth + 'px';
+    heart.style.top = window.innerHeight + 'px';
+    document.body.appendChild(heart);
+    setTimeout(() => heart.remove(), 3000);
+  }, 200);
+
+  // fireworks
+  setInterval(() => {
+    for (let i = 0; i < 30; i++) {
+      const fw = document.createElement('div');
+      fw.className = 'firework';
+
+      const angle = Math.random() * 2 * Math.PI;
+      const distance = Math.random() * 150;
+
+      fw.style.setProperty('--x', Math.cos(angle) * distance + 'px');
+      fw.style.setProperty('--y', Math.sin(angle) * distance + 'px');
+
+      fw.style.left = window.innerWidth / 2 + 'px';
+      fw.style.top = window.innerHeight / 2 + 'px';
+
+      document.body.appendChild(fw);
+      setTimeout(() => fw.remove(), 1000);
+    }
+  }, 500);
+}
+</script>
+
+</body>
+</html>
